@@ -2392,7 +2392,7 @@ class SearchNewsFreshnessTestCase(unittest.TestCase):
         stock_name_foreign_keys = {
             canonicalize_foreign_stock_code(code)
             for code in STOCK_NAME_MAP
-            if SearchService._is_foreign_stock(code)
+            if SearchService._is_foreign_stock(code) or code.upper().endswith((".TW", ".TWO"))
         }
         english_map_keys = {
             canonicalize_foreign_stock_code(code)
