@@ -149,6 +149,17 @@ STOCK_NAME_MAP = {
 # massif-01 asked for on PR #2047 ("将搜索 identity 建模为真实 alias 集, 不要
 # 继续给 suffix stripping 堆启发式规则").
 STOCK_ENGLISH_NAME_MAP: Dict[str, Tuple[str, ...]] = {
+    # === Taiwan stocks and ETFs ===
+    "006208.TW": "Fubon Taiwan 50 ETF",
+    "00940.TW": "Yuanta Taiwan Value High Dividend ETF",
+    "2368.TW": "Gold Circuit Electronics",
+    "2376.TW": "GIGABYTE Technology",
+    "2382.TW": "Quanta Computer",
+    "3017.TW": "Asia Vital Components",
+    "6274.TWO": "Taiwan Union Technology",
+    "00662.TW": "Fubon NASDAQ-100 ETF",
+    "00830.TW": "Cathay Philadelphia Semiconductor ETF",
+    "00646.TW": "Yuanta S&P 500 ETF",
     # === US stocks ===
     "AAPL": ("Apple Inc.", "Apple"),
     "TSLA": ("Tesla, Inc.", "Tesla"),
