@@ -14,6 +14,17 @@ from typing import Dict, Tuple
 
 # Stock code -> name mapping (common stocks)
 STOCK_NAME_MAP = {
+    # === Taiwan stocks and ETFs ===
+    "006208.TW": "富邦台50",
+    "00940.TW": "元大台灣價值高息",
+    "2368.TW": "金像電",
+    "2376.TW": "技嘉",
+    "2382.TW": "廣達",
+    "3017.TW": "奇鋐",
+    "6274.TWO": "台燿",
+    "00662.TW": "富邦NASDAQ",
+    "00830.TW": "國泰費城半導體",
+    "00646.TW": "元大S&P500",
     # === A-shares ===
     "600519": "贵州茅台",
     "000001": "平安银行",
