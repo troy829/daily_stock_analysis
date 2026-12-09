@@ -963,7 +963,7 @@ def get_report_labels(language: Optional[str]) -> Dict[str, str]:
         "confidence_reason_label": "信心程度依據",
         "strategy_confidence_label": "信心程度",
     })
-
+    return labels
 
 def get_placeholder_text(language: Optional[str]) -> str:
     """Return placeholder text for missing localized content."""
