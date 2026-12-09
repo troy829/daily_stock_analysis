@@ -12,6 +12,8 @@ import requests
 import time
 import re
 
+from opencc import OpenCC
+
 from src.config import Config
 from src.formatters import (
     _custom_unit_to_index,
@@ -20,6 +22,7 @@ from src.formatters import (
     strip_hidden_markdown_metadata,
     utf16_len,
 )
+from src.report_language import normalize_report_language
 from src.services.telegram_html_renderer import (
     render_telegram_html_chunks,
     strip_telegram_html_tags,
@@ -27,6 +30,14 @@ from src.services.telegram_html_renderer import (
 
 
 logger = logging.getLogger(__name__)
+_MARKDOWN_LINK_TARGET_RE = re.compile(r"(\]\([^)]+\)|https?://[^\s<>)]*)")
+
+
+def _localize_markdown(text: str, converter: OpenCC) -> str:
+    """Convert visible text while preserving Markdown link targets and bare URLs."""
+    parts = _MARKDOWN_LINK_TARGET_RE.split(text)
+    parts[::2] = [converter.convert(part) for part in parts[::2]]
+    return "".join(parts)
 
 
 class TelegramSender:
@@ -38,6 +49,7 @@ class TelegramSender:
         Args:
             config: 配置对象
         """
+        self._report_language = getattr(config, "report_language", "zh")
         self._telegram_config = {
             'bot_token': getattr(config, 'telegram_bot_token', None),
             'chat_id': getattr(config, 'telegram_chat_id', None),
@@ -97,10 +109,17 @@ class TelegramSender:
             # Telegram 消息最大长度 4096（按 UTF-16 code unit 计）
             max_length = 4096
 
+            language = getattr(viewmodel, "report_language", None) or self._report_language
+            converter = OpenCC("s2twp") if normalize_report_language(language) == "zh" else None
+
             # 优先使用结构化 ViewModel 渲染 Telegram HTML（支持 <blockquote expandable> 等原生能力）
             if viewmodel is not None:
                 try:
-                    html_chunks = render_telegram_html_chunks(viewmodel, max_utf16=max_length)
+                    html_chunks = render_telegram_html_chunks(
+                        viewmodel,
+                        max_utf16=max_length,
+                        text_transform=converter.convert if converter is not None else None,
+                    )
                 except Exception as exc:
                     logger.warning("Telegram HTML render failed, falling back to Markdown: %s", exc)
                     html_chunks = []
@@ -128,6 +147,8 @@ class TelegramSender:
                 logger.warning("Telegram message content is empty, skipping")
                 return False
 
+            if converter is not None:
+                sanitized_content = _localize_markdown(sanitized_content, converter)
             telegram_content = self._convert_to_telegram_markdown(sanitized_content)
 
             if utf16_len(telegram_content) <= max_length:

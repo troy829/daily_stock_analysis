@@ -98,8 +98,6 @@ from src.notification_sender import (
 )
 
 logger = logging.getLogger(__name__)
-from opencc import OpenCC
-_cc_tw = OpenCC("s2twp")
 
 
 def _safe_float(value: Any) -> Optional[float]:
@@ -2980,11 +2978,6 @@ class NotificationService(
         if channel == NotificationChannel.TELEGRAM:
             if use_image:
                 return self._send_telegram_photo(image_bytes)
-
-            if self._get_report_language() == "zh":
-                content = _cc_tw.convert(content)
-                return self.send_to_telegram(content)
-
             if viewmodel is not None and self._supports_viewmodel_kwarg(self.send_to_telegram):
                 return self.send_to_telegram(content, viewmodel=viewmodel)
             return self.send_to_telegram(content)

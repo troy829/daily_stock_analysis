@@ -15,7 +15,7 @@ from __future__ import annotations
 import html as _html
 import re
 import unicodedata
-from typing import Any, Dict, List, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from src.formatters import extract_market_review_summary_lines, utf16_len
 
@@ -541,6 +541,7 @@ def render_telegram_html_chunks(
     viewmodel: Any,
     *,
     max_utf16: int = TELEGRAM_HTML_MAX_UTF16,
+    text_transform: Optional[Callable[[str], str]] = None,
 ) -> List[str]:
     """Render a ViewModel into 1+ Telegram HTML messages each within ``max_utf16``."""
     if viewmodel is None:
@@ -615,6 +616,10 @@ def render_telegram_html_chunks(
     cur_len = 0
 
     for block in blocks:
+        if text_transform is not None:
+            parts = re.split(r"(<[^>]+>)", block)
+            parts[::2] = [_esc(text_transform(_html.unescape(part))) for part in parts[::2]]
+            block = "".join(parts)
         for safe_block in _split_html_block_to_utf16(block, max_utf16):
             b_len = utf16_len(safe_block)
             add_len = b_len + (div_len if current else 0)
