@@ -907,63 +907,8 @@ def is_supported_report_language_value(value: Optional[str]) -> bool:
 def get_report_labels(language: Optional[str]) -> Dict[str, str]:
     """Return UI copy for the selected report language."""
     normalized = normalize_report_language(language)
-    labels = _REPORT_LABELS[normalized]
+    return _REPORT_LABELS[normalized]
 
-    if normalized != "zh":
-        return labels
-
-    from opencc import OpenCC
-
-    cc = OpenCC("s2twp")
-    labels = {
-        key: cc.convert(value)
-        for key, value in labels.items()
-    }
-
-    labels.update({
-        "dashboard_title": "決策儀表板",
-        "stock_unit": "檔股票",
-        "stock_unit_compact": "檔",
-        "buy_label": "買進",
-        "sell_label": "賣出",
-        "sentiment_summary_label": "市場情緒",
-        "earnings_outlook_label": "獲利展望",
-        "positive_catalysts_label": "利多因素",
-        "position_status_label": "持股狀況",
-        "no_position_label": "未持股者",
-        "has_position_label": "持股者",
-        "close_label": "收盤價",
-        "prev_close_label": "昨收價",
-        "open_label": "開盤價",
-        "amount_label": "成交金額",
-        "turnover_rate_label": "週轉率",
-        "support_level_label": "支撐價位",
-        "resistance_level_label": "壓力價位",
-        "battle_plan_heading": "交易策略",
-        "ideal_buy_label": "理想買進價",
-        "secondary_buy_label": "次佳買進價",
-        "stop_loss_label": "停損價",
-        "take_profit_label": "目標價",
-        "suggested_position_label": "建議持股比重",
-        "entry_plan_label": "進場策略",
-        "risk_control_label": "風險控管策略",
-        "position_advice_heading": "持股建議",
-        "net_profit_label": "歸屬母公司淨利",
-        "revenue_yoy_label": "營收年增率",
-        "net_profit_yoy_label": "淨利年增率",
-        "ttm_cash_dividend_label": "近12個月每股現金股利（稅前）",
-        "ttm_event_count_label": "近12個月配息次數",
-        "ttm_dividend_yield_label": "近12個月股息殖利率",
-        "related_boards_heading": "相關類股",
-        "industry_boards_heading": "產業類股",
-        "concept_boards_heading": "概念股",
-        "board_name_label": "類股",
-        "board_status_label": "類股表現",
-        "board_change_pct_label": "類股漲跌幅",
-        "confidence_reason_label": "信心程度依據",
-        "strategy_confidence_label": "信心程度",
-    })
-    return labels
 
 def get_placeholder_text(language: Optional[str]) -> str:
     """Return placeholder text for missing localized content."""

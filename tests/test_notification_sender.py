@@ -2868,6 +2868,26 @@ class TestTelegramSender(unittest.TestCase):
     """Unit tests for TelegramSender."""
 
     @mock.patch("src.notification_sender.telegram_sender.requests.post")
+    def test_chinese_telegram_localization_preserves_markup_and_link_targets(self, mock_post):
+        mock_post.return_value = _response(200, {"ok": True})
+        sender = TelegramSender(_config(telegram_bot_token="BOT", telegram_chat_id="CHAT"))
+        target = "https://example.org/软件"
+        self.assertTrue(sender.send_to_telegram(f"**软件** [新闻]({target})"))
+        payload = mock_post.call_args.kwargs["json"]
+        self.assertEqual(payload["parse_mode"], "Markdown")
+        self.assertEqual(payload["text"], f"*軟體* [新聞]({target})")
+
+        viewmodel = SimpleNamespace(report_language="zh", title="软件 & 新闻", stocks=[])
+        self.assertTrue(sender.send_to_telegram("fallback", viewmodel=viewmodel))
+        payload = mock_post.call_args.kwargs["json"]
+        self.assertEqual(payload["parse_mode"], "HTML")
+        self.assertEqual(payload["text"], "<b>▍ 軟體 &amp; 新聞</b>")
+
+        viewmodel.report_language = "en"
+        self.assertTrue(sender.send_to_telegram("fallback", viewmodel=viewmodel))
+        self.assertEqual(mock_post.call_args.kwargs["json"]["text"], "<b>▍ 软件 &amp; 新闻</b>")
+
+    @mock.patch("src.notification_sender.telegram_sender.requests.post")
     def test_many_source_links_reach_the_correct_destinations(self, mock_post):
         mock_post.return_value = _response(200, {"ok": True})
         sender = TelegramSender(_config(telegram_bot_token="BOT", telegram_chat_id="CHAT"))
@@ -2984,10 +3004,10 @@ class TestTelegramSender(unittest.TestCase):
         second_payload = mock_post.call_args_list[1][1]["json"]
         self.assertEqual(first_payload["parse_mode"], "Markdown")
         self.assertNotIn("parse_mode", second_payload)
-        self.assertEqual(second_payload["text"], "*ST宝实")
+        self.assertEqual(second_payload["text"], "*ST寶實")
 
     @mock.patch("src.notification_sender.telegram_sender.requests.post")
-    def test_send_plain_text_fallback_keeps_original_text_after_legacy_markdown_error(self, mock_post):
+    def test_send_plain_text_fallback_keeps_localized_text_after_legacy_markdown_error(self, mock_post):
         markdown_error = _response(400)
         markdown_error.text = (
             '{"ok":false,"error_code":400,"description":"Bad Request: can\'t parse entities"}'
@@ -3003,8 +3023,8 @@ class TestTelegramSender(unittest.TestCase):
         self.assertTrue(result)
         first_payload = mock_post.call_args_list[0][1]["json"]
         second_payload = mock_post.call_args_list[1][1]["json"]
-        self.assertEqual(first_payload["text"], "关注 *AAPL* \\(未闭合\\)")
-        self.assertEqual(second_payload["text"], content)
+        self.assertEqual(first_payload["text"], "關注 *AAPL* \\(未閉合\\)")
+        self.assertEqual(second_payload["text"], "關注 **AAPL** (未閉合)")
 
     @mock.patch("src.notification_sender.telegram_sender.requests.post")
     def test_send_uses_legacy_telegram_report_formatter(self, mock_post):
@@ -3025,12 +3045,12 @@ class TestTelegramSender(unittest.TestCase):
         self.assertTrue(result)
         payload = mock_post.call_args.kwargs["json"]
         rendered = payload["text"]
-        self.assertIn("日报", rendered)
-        self.assertIn("📊 分析结果摘要", rendered)
-        self.assertIn("• 600519：强势", rendered)
+        self.assertIn("日報", rendered)
+        self.assertIn("📊 分析結果摘要", rendered)
+        self.assertIn("• 600519：強勢", rendered)
         self.assertNotIn("| --- |", rendered)
-        self.assertIn("[详情](https://example.com/report)", rendered)
-        self.assertNotIn("# 日报", rendered)
+        self.assertIn("[詳情](https://example.com/report)", rendered)
+        self.assertNotIn("# 日報", rendered)
 
     @mock.patch("src.notification_sender.telegram_sender.requests.post")
     def test_send_strips_hidden_market_region_metadata_from_text_payload(self, mock_post):

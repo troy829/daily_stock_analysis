@@ -31,6 +31,8 @@ Discord long reports reuse chunked delivery so each `content` payload stays with
 
 Telegram messages encountering HTTP 429 prefer [Bot API `parameters.retry_after`](https://core.telegram.org/bots/api#responseparameters), falling back to `Retry-After` and exponential backoff, up to 3 total attempts per message with no wait after the final attempt.
 
+Chinese Telegram text messages are converted to Taiwanese Traditional Chinese using OpenCC before delivery, preserving HTML formatting and link destinations.
+
 ## Minimal vs. Advanced Key Tiering
 
 - **Minimal key**: Minimum credentials/endpoints needed to enable a channel.
