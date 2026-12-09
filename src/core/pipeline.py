@@ -771,7 +771,12 @@ class StockAnalysisPipeline:
                     if realtime_quote:
                         # 股票使用实时行情名称；指数保持注册表中文名为权威显示名。
                         if realtime_quote.name and not is_index:
-                            stock_name = realtime_quote.name
+                            is_tw_stock = str(code).upper().endswith((".TW", ".TWO"))
+                            has_chinese_name = bool(
+                                re.search(r"[\u4e00-\u9fff]", stock_name or "")
+                            )
+                            if not (is_tw_stock and has_chinese_name):
+                                stock_name = realtime_quote.name
                         # 兼容不同数据源的字段（有些数据源可能没有 volume_ratio）
                         volume_ratio = getattr(realtime_quote, 'volume_ratio', None)
                         turnover_rate = getattr(realtime_quote, 'turnover_rate', None)
@@ -1383,7 +1388,7 @@ class StockAnalysisPipeline:
             quote_source_name = getattr(quote_source, 'value', quote_source)
             quote_source_name = str(quote_source_name) if quote_source_name is not None else None
             enhanced['realtime'] = {
-                'name': getattr(realtime_quote, 'name', ''),
+                'name': stock_name or getattr(realtime_quote, 'name', ''),
                 'currency': getattr(realtime_quote, 'currency', None),
                 'quote_type': getattr(realtime_quote, 'quote_type', None),
                 'price': getattr(realtime_quote, 'price', None),
