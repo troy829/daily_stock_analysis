@@ -661,9 +661,9 @@ class SerpAPISearchProvider(BaseSearchProvider):
                 "engine": "google",
                 "q": query,
                 "api_key": api_key,
-                "google_domain": "google.com.hk", # 使用香港谷歌，中文支持较好
-                "hl": "zh-cn",  # 中文界面
-                "gl": "cn",     # 中国地区偏好
+                "google_domain": "google.com.tw",
+                "hl": "zh-tw",
+                "gl": "tw",
                 "tbs": tbs,     # 时间范围限制
                 "num": max_results # 请求的结果数量，注意：Google API有时不严格遵守
             }
@@ -2683,6 +2683,8 @@ class SearchService:
         prefer_chinese: bool,
     ) -> Dict[str, str]:
         """Resolve Brave locale hints without forcing US bias onto non-US symbols."""
+        if str(stock_code or "").strip().upper().endswith((".TW", ".TWO")):
+            return {"search_lang": "zh-hant", "country": "TW"}
         if prefer_chinese:
             return {"search_lang": "zh-hans", "country": "CN"}
         if cls._is_us_stock(stock_code):
@@ -2699,7 +2701,15 @@ class SearchService:
         Judge if symbol is index-tracking ETF or market index.
         For such symbols, analysis focuses on index movement only, not issuer company risks.
         """
-        code = (stock_code or '').strip().split('.')[0]
+        raw_code = (stock_code or '').strip().upper()
+        code = raw_code.split('.')[0]
+
+        # Taiwan ETFs
+        if raw_code.endswith((".TW", ".TWO")):
+            if code.startswith("00") and len(code) >= 5:
+                return True
+            if "ETF" in (stock_name or "").upper():
+                return True
         if not code:
             return False
         # A-share ETF
@@ -4642,7 +4652,66 @@ class SearchService:
         is_foreign = self._is_foreign_stock(stock_code)
         is_index_etf = self.is_index_or_etf(stock_code, stock_name)
 
-        if is_foreign:
+        
+        if str(stock_code).strip().upper().endswith((".TW", ".TWO")):
+            tw_code = stock_code.split(".")[0]
+            subject = f"{stock_name} {tw_code} 台股"
+
+            search_dimensions = [
+                {
+                    'name': 'latest_news',
+                    'query': f"{subject} 最新新聞 重大訊息",
+                    'desc': 'latest news',
+                    'tavily_topic': 'news',
+                    'strict_freshness': True,
+                },
+                {
+                    'name': 'market_analysis',
+                    'query': (
+                        f"{subject} ETF 績效 配息 殖利率"
+                        if is_index_etf else
+                        f"{subject} 法人 投顧 目標價 投資評等"
+                    ),
+                    'desc': 'analyst research',
+                    'tavily_topic': None,
+                    'strict_freshness': False,
+                },
+                {
+                    'name': 'risk_check',
+                    'query': (
+                        f"{subject} 折溢價 追蹤誤差 匯率風險"
+                        if is_index_etf else
+                        f"{subject} 利空 風險 裁罰 訴訟"
+                    ),
+                    'desc': 'risk check',
+                    'tavily_topic': None if is_index_etf else 'news',
+                    'strict_freshness': not is_index_etf,
+                },
+                {
+                    'name': 'announcements',
+                    'query': (
+                        f"{subject} 投信公告 配息 成分股調整"
+                        if is_index_etf else
+                        f"{subject} 公開資訊觀測站 重大訊息 法說會"
+                    ),
+                    'desc': 'company announcements',
+                    'tavily_topic': 'news',
+                    'strict_freshness': True,
+                },
+                {
+                    'name': 'earnings',
+                    'query': (
+                        f"{subject} 追蹤指數 成分股 產業配置"
+                        if is_index_etf else
+                        f"{subject} 月營收 財報 EPS 毛利率 展望"
+                    ),
+                    'desc': 'earnings outlook',
+                    'tavily_topic': None,
+                    'strict_freshness': False,
+                },
+            ]
+        elif is_foreign:
+
             # Issue #2026: Foreign-ticker English alias resolution from the
             # single source of truth (STOCK_ENGLISH_NAME_MAP in
             # src/data/stock_mapping.py). When STOCK_NAME_MAP maps the ticker
