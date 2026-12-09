@@ -871,7 +871,7 @@ def test_orchestrator_dashboard_and_fallbacks_localized_by_report_language(lang:
         assert dashboard["confidence_level"] == "高"
         assert dashboard["risk_warning"] == "暂无额外风险提示"
         assert dashboard["dashboard"]["battle_plan"]["sniper_points"]["stop_loss"] == "待补充"
-        assert dashboard["dashboard"]["core_conclusion"]["time_sensitivity"] == "本周内"
+        assert dashboard["dashboard"]["core_conclusion"]["time_sensitivity"] == "本週內"
         assert dashboard["dashboard"]["data_perspective"]["price_position"]["bias_status"] == "超买"
         assert dashboard["dashboard"]["data_perspective"]["chip_structure"]["chip_health"] == "一般"
 
