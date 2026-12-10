@@ -2868,6 +2868,32 @@ class TestTelegramSender(unittest.TestCase):
     """Unit tests for TelegramSender."""
 
     @mock.patch("src.notification_sender.telegram_sender.requests.post")
+    def test_document_mode_sends_one_complete_localized_report(self, mock_post):
+        mock_post.return_value = _response(200, {"ok": True})
+        sender = TelegramSender(_config(
+            telegram_bot_token="BOT",
+            telegram_chat_id="CHAT",
+            telegram_message_thread_id="123",
+            telegram_report_as_document=True,
+        ))
+        sections = ["# 大盘复盘"]
+        sections.extend(f"## 股票 {index}：软件\n" + "A" * 500 for index in range(1, 11))
+        sections.append("[新闻](https://example.org/软件)")
+        self.assertTrue(sender.send_to_telegram("\n\n".join(sections)))
+
+        args, kwargs = mock_post.call_args
+        mock_post.assert_called_once()
+        self.assertTrue(args[0].endswith("/sendDocument"))
+        self.assertEqual(kwargs["data"], {"chat_id": "CHAT", "message_thread_id": "123"})
+        filename, payload, mimetype = kwargs["files"]["document"]
+        self.assertEqual((filename, mimetype), ("stock-report.md", "text/markdown"))
+        expected = "\n\n".join(
+            section.replace("软件", "軟體").replace("大盘复盘", "大盤覆盤")
+            for section in sections[:-1]
+        ) + "\n\n[新聞](https://example.org/软件)"
+        self.assertEqual(payload.decode("utf-8"), expected)
+
+    @mock.patch("src.notification_sender.telegram_sender.requests.post")
     def test_chinese_telegram_localization_preserves_markup_and_link_targets(self, mock_post):
         mock_post.return_value = _response(200, {"ok": True})
         sender = TelegramSender(_config(telegram_bot_token="BOT", telegram_chat_id="CHAT"))

@@ -49,6 +49,7 @@ class TelegramSender:
         Args:
             config: 配置对象
         """
+        self._telegram_report_as_document = getattr(config, "telegram_report_as_document", False) is True
         self._report_language = getattr(config, "report_language", "zh")
         self._telegram_config = {
             'bot_token': getattr(config, 'telegram_bot_token', None),
@@ -111,6 +112,27 @@ class TelegramSender:
 
             language = getattr(viewmodel, "report_language", None) or self._report_language
             converter = OpenCC("s2twp") if normalize_report_language(language) == "zh" else None
+
+            if self._telegram_report_as_document:
+                report = strip_hidden_markdown_metadata(content or "").strip()
+                if not report:
+                    logger.warning("Telegram report content is empty, skipping")
+                    return False
+                if converter is not None:
+                    report = _localize_markdown(report, converter)
+                data = {"chat_id": chat_id}
+                if message_thread_id:
+                    data["message_thread_id"] = message_thread_id
+                response = requests.post(
+                    f"https://api.telegram.org/bot{bot_token}/sendDocument",
+                    data=data,
+                    files={"document": ("stock-report.md", report.encode("utf-8"), "text/markdown")},
+                    timeout=timeout_seconds if timeout_seconds is not None else 30,
+                )
+                if response.status_code == 200 and response.json().get("ok"):
+                    return True
+                logger.error("Telegram document send failed with HTTP %s", response.status_code)
+                return False
 
             # 优先使用结构化 ViewModel 渲染 Telegram HTML（支持 <blockquote expandable> 等原生能力）
             if viewmodel is not None:

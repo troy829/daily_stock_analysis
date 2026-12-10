@@ -22,12 +22,6 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 WORKFLOW_PATH = ROOT_DIR / ".github/workflows/00-daily-analysis.yml"
 NOTIFICATIONS_DOC_PATH = ROOT_DIR / "docs/notifications.md"
 
-P0_EXCLUDED_BEHAVIOR_SWITCHES = {
-    "MARKDOWN_TO_IMAGE_CHANNELS",
-    "MERGE_EMAIL_NOTIFICATION",
-}
-
-
 def _load_daily_analysis_env() -> dict[str, str]:
     workflow = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
     steps = workflow["jobs"]["analyze"]["steps"]
@@ -79,11 +73,18 @@ def test_daily_analysis_feishu_status_accepts_webhook_or_app_bot_triad() -> None
         assert key in status_line
 
 
-def test_daily_analysis_keeps_deferred_behavior_switches_unmapped() -> None:
-    env = _load_daily_analysis_env()
+def test_weekly_analysis_sends_one_combined_telegram_report() -> None:
+    workflow = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
+    triggers = workflow.get("on", workflow.get(True))
+    assert triggers["schedule"] == [{"cron": "17 10 * * 5"}]
+    assert "workflow_dispatch" in triggers
 
-    for key in P0_EXCLUDED_BEHAVIOR_SWITCHES:
-        assert key not in env
+    env = _load_daily_analysis_env()
+    assert env["SINGLE_STOCK_NOTIFY"] == "false"
+    assert env["MARKET_REVIEW_ENABLED"] == "true"
+    assert env["MERGE_EMAIL_NOTIFICATION"] == "true"
+    assert env["TELEGRAM_REPORT_AS_DOCUMENT"] == "true"
+    assert "MARKDOWN_TO_IMAGE_CHANNELS" not in env
 
 
 def test_notification_actions_env_table_matches_generated_output() -> None:

@@ -27,6 +27,8 @@
 
 Discord 长报告发送复用现有分片链路：单条 `content` 运行时不会超过 Discord 2000 字符限制，Webhook 与 Bot API 都会逐片发送并在片与片之间短暂等待；遇到 429 时按 Discord 返回的 `retry_after` 或 `Retry-After` 做有限重试，避免中途限流后只收到前半段报告。
 
+设置 `TELEGRAM_REPORT_AS_DOCUMENT=true` 可将完整 Telegram 报告作为一份 Markdown 附件发送。每周股票分析工作流启用此设置，并合并个股与大盘复盘。
+
 Telegram 文本消息遇到 HTTP 429 时，优先按 [Bot API 的 `parameters.retry_after`](https://core.telegram.org/bots/api#responseparameters) 等待；该字段不可用时使用 `Retry-After` 响应头，再回退到指数退避。每条消息仍最多尝试 3 次，最后一次失败后不再等待或重试。
 
 ## Minimal / Advanced 分层
