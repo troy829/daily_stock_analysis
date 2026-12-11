@@ -29,6 +29,8 @@ This document specifies the P0–P7 notification baseline: supported channels, c
 
 Discord long reports reuse chunked delivery so each `content` payload stays within Discord's 2,000-character limit. Both Webhook and Bot senders pause briefly between chunks and obey HTTP 429 `retry_after` / `Retry-After` responses to avoid partial truncation.
 
+Set `TELEGRAM_REPORT_AS_DOCUMENT=true` to deliver the complete Telegram report as one Markdown attachment. The weekly stock analysis workflow enables this setting and combines stock analysis with market review.
+
 Telegram messages encountering HTTP 429 prefer [Bot API `parameters.retry_after`](https://core.telegram.org/bots/api#responseparameters), falling back to `Retry-After` and exponential backoff, up to 3 total attempts per message with no wait after the final attempt.
 
 Chinese Telegram text messages are converted to Taiwanese Traditional Chinese using OpenCC before delivery, preserving HTML formatting and link destinations.

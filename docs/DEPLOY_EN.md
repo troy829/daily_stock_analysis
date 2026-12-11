@@ -449,7 +449,7 @@ git push
 
 ### Schedule Details
 
-Default configuration: **Monday to Friday, 18:00 Beijing Time** auto-execution
+Default configuration: **Friday at 18:17 Taiwan time**
 
 Modify time: Edit cron expression in `.github/workflows/00-daily-analysis.yml`:
 
