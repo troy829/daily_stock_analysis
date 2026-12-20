@@ -596,8 +596,15 @@ jobs:
             echo "⚡ 已启用强制运行模式（跳过交易日检查）"
           fi
 
-          # 执行分析
-          if [ "$MODE" = "market-only" ]; then
+          # Only the existing Friday schedule uses weekly session selection.
+          # Do not automatically resend a Telegram report on an Actions rerun.
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            if [ "$GITHUB_RUN_ATTEMPT" != "1" ]; then
+              echo "Skipping scheduled report rerun to avoid duplicate delivery."
+              exit 0
+            fi
+            python main.py --weekly-report
+          elif [ "$MODE" = "market-only" ]; then
             python main.py --market-review $FORCE_RUN_ARG
           elif [ "$MODE" = "stocks-only" ]; then
             python main.py --no-market-review $FORCE_RUN_ARG

@@ -15,7 +15,7 @@ import logging
 import re
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from inspect import getattr_static
 from typing import Optional, Dict, Any, List, Tuple, Callable
 
@@ -271,6 +271,8 @@ class MarketAnalyzer:
         analyzer=None,
         region: str = "cn",
         config: Optional[Any] = None,
+        *,
+        session_date: Optional[date] = None,
     ):
         """
         初始化大盘分析器
@@ -286,6 +288,7 @@ class MarketAnalyzer:
         self.analyzer = analyzer
         self.data_manager = DataFetcherManager()
         self.region = region if region in ("cn", "us", "hk", "jp", "kr", "tw", "au") else "cn"
+        self.session_date = session_date
         self.profile: MarketProfile = get_profile(self.region)
         self.strategy = get_market_strategy_blueprint(self.region)
 
@@ -776,7 +779,7 @@ Focus on index trend, liquidity, and sector rotation to shape the next-session t
         """
         now = get_market_now(self.region) if self.region in {"tw", "au"} else datetime.now()
         today = now.strftime('%Y-%m-%d')
-        overview = MarketOverview(date=today)
+        overview = MarketOverview(date=self.session_date.isoformat() if self.session_date else today)
         
         # 1. 获取主要指数行情（按 region 切换 A 股/美股）
         self._emit_progress(progress_callback, 20, self._stage_progress_message("indices"))
