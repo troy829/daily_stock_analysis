@@ -14,7 +14,7 @@ import logging
 import inspect
 import re
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Callable, Dict, List, Mapping, Optional
 import uuid
 
@@ -462,6 +462,7 @@ def run_market_review(
     persist_history: bool = True,
     trigger_source: str = "cli",
     progress_callback: Optional[Callable[[int, str], None]] = None,
+    review_session_dates: Optional[Mapping[str, date]] = None,
 ) -> Optional[str] | Optional[MarketReviewRunResult]:
     """
     执行大盘复盘分析
@@ -550,6 +551,7 @@ def run_market_review(
                     analyzer=analyzer,
                     region=mkt,
                     config=runtime_config,
+                    **({"session_date": review_session_dates[mkt]} if review_session_dates else {}),
                 )
                 if progress_callback is not None and total_markets > 0:
                     slice_start = 15.0 + (73.0 * market_idx) / total_markets
@@ -619,6 +621,7 @@ def run_market_review(
                 analyzer=analyzer,
                 region=run_region,
                 config=runtime_config,
+                **({"session_date": review_session_dates[run_region]} if review_session_dates else {}),
             )
             if progress_callback is not None:
                 _emit_progress(15, _get_market_review_progress_text(report_language, "prepare"))

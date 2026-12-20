@@ -496,6 +496,12 @@ def parse_arguments(argv: Optional[List[str]] = None) -> argparse.Namespace:
     )
 
     parser.add_argument(
+        '--weekly-report',
+        action='store_true',
+        help=argparse.SUPPRESS,
+    )
+
+    parser.add_argument(
         '--force-run',
         action='store_true',
         help='跳过交易日检查，强制执行全量分析（Issue #373）'
@@ -606,6 +612,9 @@ def _compute_trading_day_filter(
     config: Config,
     args: argparse.Namespace,
     stock_codes: List[str],
+    *,
+    weekly_stock_markets: Optional[set[str]] = None,
+    weekly_review_markets: Optional[set[str]] = None,
 ) -> Tuple[List[str], Optional[str], bool]:
     """
     Compute filtered stock list and effective market review region (Issue #373).
@@ -617,7 +626,8 @@ def _compute_trading_day_filter(
         - should_skip_all: skip entire run when no stocks and no market review to run
     """
     force_run = getattr(args, 'force_run', False)
-    if force_run or not getattr(config, 'trading_day_check_enabled', True):
+    weekly = weekly_stock_markets is not None
+    if not weekly and (force_run or not getattr(config, 'trading_day_check_enabled', True)):
         return (stock_codes, None, False)
 
     from src.core.trading_calendar import (
@@ -626,7 +636,7 @@ def _compute_trading_day_filter(
         compute_effective_region,
     )
 
-    open_markets = get_open_markets_today()
+    open_markets = weekly_stock_markets if weekly else get_open_markets_today()
     filtered_codes = []
     for code in stock_codes:
         mkt = get_market_for_stock(code)
@@ -651,12 +661,13 @@ def _compute_trading_day_filter(
                 and normalize_code(code) is not None
             ):
                 mkt = "cn"
-        if mkt in open_markets or mkt is None:
+        if mkt in open_markets or (mkt is None and not weekly):
             filtered_codes.append(code)
 
     if config.market_review_enabled and not getattr(args, 'no_market_review', False):
         effective_region = compute_effective_region(
-            getattr(config, 'market_review_region', 'cn') or 'cn', open_markets
+            getattr(config, 'market_review_region', 'cn') or 'cn',
+            weekly_review_markets if weekly_review_markets is not None else open_markets,
         )
     else:
         effective_region = None
@@ -1191,6 +1202,27 @@ def run_full_analysis(
         return result
 
     try:
+        weekly = getattr(args, "weekly_report", False)
+        now = datetime.now(timezone.utc)
+        weekly_session_dates = {}
+        weekly_market_review_dates = {}
+        if weekly:
+            from src.core.weekly_report import (
+                weekly_market_dates, weekly_report_cutoff, weekly_review_dates,
+            )
+
+            analysis_reference_time = weekly_report_cutoff(now)
+            if analysis_reference_time is None:
+                logger.warning("Skipping weekly report outside its Friday-to-Sunday delivery window.")
+                return True
+            weekly_session_dates = weekly_market_dates(analysis_reference_time)
+            weekly_market_review_dates = weekly_review_dates(weekly_session_dates, now)
+            logger.info("Weekly cutoff %s; completed sessions %s; market review sessions %s",
+                        analysis_reference_time.isoformat(), weekly_session_dates,
+                        weekly_market_review_dates)
+        else:
+            analysis_reference_time = now
+
         _refresh_stock_index_cache_for_analysis(config)
         if portfolio_stock_codes is not None:
             stock_codes = portfolio_stock_codes
@@ -1217,11 +1249,20 @@ def run_full_analysis(
             return _return_with_auto_backtest(False)
 
         # Issue #373: Trading day filter (per-stock, per-market)
-        filtered_codes, effective_region, should_skip = _compute_trading_day_filter(
-            config, args, effective_codes
-        )
+        if weekly:
+            filtered_codes, effective_region, should_skip = _compute_trading_day_filter(
+                config, args, effective_codes,
+                weekly_stock_markets=set(weekly_session_dates),
+                weekly_review_markets=set(weekly_market_review_dates),
+            )
+        else:
+            filtered_codes, effective_region, should_skip = _compute_trading_day_filter(
+                config, args, effective_codes
+            )
         if should_skip:
-            if portfolio_is_empty:
+            if weekly:
+                logger.warning("No eligible completed sessions for the configured weekly report.")
+            elif portfolio_is_empty:
                 logger.info(
                     "No eligible %s positions in live account; "
                     "no stock analysis or market review needed, skipping run.",
@@ -1293,9 +1334,11 @@ def run_full_analysis(
             return _return_with_auto_backtest(False)
         should_use_daily_market_context = (
             should_run_market_review
+            and not weekly
             and getattr(config, 'daily_market_context_enabled', True)
         )
-        analysis_reference_time = datetime.now(timezone.utc)
+        if not weekly:
+            analysis_reference_time = datetime.now(timezone.utc)
         daily_market_context_target_date = None
         if should_use_daily_market_context:
             daily_market_context_target_date = _resolve_daily_market_context_target_date(
@@ -1474,6 +1517,7 @@ def run_full_analysis(
                     override_region=market_review_region,
                     query_id=query_id,
                     trigger_source=review_trigger_source,
+                    **({"review_session_dates": weekly_market_review_dates} if weekly else {}),
                 )
                 # 如果复盘仍未执行成功，再做一次复用历史/缓存读取（防止与并发运行竞态）。
                 if not review_result and should_use_daily_market_context:
@@ -1545,6 +1589,9 @@ def run_full_analysis(
                 parts.append(f"# 🚀 个股决策仪表盘\n\n{dashboard_content}")
             if parts:
                 combined_content = "\n\n---\n\n".join(parts)
+                if weekly:
+                    cutoff_label = analysis_reference_time.strftime("%Y-%m-%d %H:%M")
+                    combined_content = f"週報收盤資料基準：{cutoff_label}（台灣時間）\n\n{combined_content}"
                 if pipeline.notifier.is_available():
                     merged_send_kwargs: Dict[str, Any] = {
                         "email_send_to_all": True,

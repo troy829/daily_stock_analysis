@@ -872,6 +872,8 @@ The `--stocks` override, per-run reload in scheduled mode, skipping stock analys
 
 ### GitHub Actions Schedule
 
+This fork's weekly report remains on Fridays at 18:17 Taipei time (10:17 UTC). If Friday is a holiday or the runner starts on the weekend, daily closing bars still use the last completed session in that report week as of the original slot. Live market summaries are not relabeled when a newer session has begun; news is collected at generation time. Runs arriving after Sunday and Actions reruns do not automatically send a backfill. Manual dispatch and local scheduling are unchanged. If you replace the cron below, update the weekly cutoff logic or remove the weekly workflow branch too.
+
 Edit `.github/workflows/00-daily-analysis.yml`:
 
 ```yaml
